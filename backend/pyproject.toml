@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "migration-assurance"
+version = "0.4.0"
+description = "AI-powered migration assurance for Windows Server migrations to AWS"
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi>=0.115",
+    "pydantic>=2.7",
+    "uvicorn[standard]>=0.30",
+    "boto3>=1.35",
+    "anthropic[bedrock]>=2.15",
+    "mangum>=0.19",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "httpx>=0.27", "moto[dynamodb,s3]>=5"]
+
+[tool.setuptools.packages.find]
+include = ["assurance*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
