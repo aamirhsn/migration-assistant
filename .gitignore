@@ -361,3 +361,11 @@ MigrationBackup/
 
 # Fody - auto-generated XML schema
 FodyWeavers.xsd
+## Migration assurance platform
+backend/data/
+frontend/dist/
+.venv/
+*.egg-info/
+.pytest_cache/
+.aws-sam/
+.env
