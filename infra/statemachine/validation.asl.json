@@ -1,0 +1,50 @@
+{
+  "Comment": "Post-cutover validation: compare target with source; if unhealthy, run AI troubleshooting and alert. Started by the ingest function when a target baseline arrives, or manually with {\"server_id\": \"...\"}.",
+  "StartAt": "Compare",
+  "States": {
+    "Compare": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Parameters": {
+        "FunctionName": "${WorkflowFunctionArn}",
+        "Payload": { "task": "compare", "server_id.$": "$.server_id" }
+      },
+      "ResultSelector": { "result.$": "$.Payload" },
+      "ResultPath": "$.comparison",
+      "Retry": [{ "ErrorEquals": ["Lambda.TooManyRequestsException", "Lambda.ServiceException"], "IntervalSeconds": 2, "MaxAttempts": 3, "BackoffRate": 2 }],
+      "Next": "Healthy?"
+    },
+    "Healthy?": {
+      "Type": "Choice",
+      "Choices": [{ "Variable": "$.comparison.result.status", "StringEquals": "healthy", "Next": "Validated" }],
+      "Default": "Troubleshoot"
+    },
+    "Troubleshoot": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Parameters": {
+        "FunctionName": "${WorkflowFunctionArn}",
+        "Payload": { "task": "troubleshoot", "server_id.$": "$.server_id" }
+      },
+      "ResultSelector": { "result.$": "$.Payload" },
+      "ResultPath": "$.troubleshooting",
+      "TimeoutSeconds": 300,
+      "Retry": [{ "ErrorEquals": ["States.ALL"], "IntervalSeconds": 10, "MaxAttempts": 2, "BackoffRate": 3 }],
+      "Catch": [{ "ErrorEquals": ["States.ALL"], "ResultPath": "$.troubleshooting_error", "Next": "Notify" }],
+      "Next": "Notify"
+    },
+    "Notify": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::sns:publish",
+      "Parameters": {
+        "TopicArn": "${AlertsTopicArn}",
+        "Subject": "Migration validation needs attention",
+        "Message.$": "States.Format('Server {} is {} after migration. Failed checks: {}. Open the dashboard to review AI troubleshooting and request remediation.', $.server_id, $.comparison.result.status, States.JsonToString($.comparison.result.failed_checks))"
+      },
+      "ResultPath": null,
+      "Next": "NeedsRemediation"
+    },
+    "NeedsRemediation": { "Type": "Succeed" },
+    "Validated": { "Type": "Succeed" }
+  }
+}
