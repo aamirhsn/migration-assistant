@@ -55,12 +55,29 @@ def ingest(event, context):
             tags = obj.get("Metadata", {})
             result = _platform().ingest_baseline(baseline, tags.get("server-id"), {"wave": tags.get("wave"), "application": tags.get("application")})
             results.append({"key": key, "server_id": result["server_id"], "status": "ingested"})
+            _start_validation(result["server_id"], baseline)
         except Exception as exc:  # one bad file must not block the batch
             log.exception("ingest_failed", extra={"error": str(exc)})
             results.append({"key": key, "status": "failed", "error": str(exc)[:300]})
         finally:
             reset(token)
     return {"results": results}
+
+
+def _start_validation(server_id: str, baseline: ServerBaseline) -> None:
+    """Kick off the validation workflow (compare → troubleshoot → alert) for target baselines."""
+    import os
+
+    import boto3
+
+    arn = os.getenv("MA_VALIDATION_STATE_MACHINE_ARN")
+    if not arn or baseline.role.value != "target":
+        return
+    name = f"{server_id}-{baseline.collected_at.strftime('%Y%m%dT%H%M%S')}"[:80]
+    try:
+        boto3.client("stepfunctions").start_execution(stateMachineArn=arn, name=name, input=json.dumps({"server_id": server_id}))
+    except Exception as exc:  # the comparison already ran inline; the workflow adds alerting
+        log.warning("validation_workflow_not_started", extra={"server_id": server_id, "error": str(exc)})
 
 
 def workflow(event, context):

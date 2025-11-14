@@ -201,7 +201,14 @@ RUNBOOKS: dict[str, Runbook] = {
             risk="low",
             ssm_document="MA-CollectBaseline",
             revalidate_checks=(),
-            script="& \"$env:ProgramData\\MigrationAssurance\\Collect-ServerBaseline.ps1\" -Role target -UploadToS3",
+            script=(
+                "$ErrorActionPreference = 'Stop'\n"
+                "$dir = Join-Path $env:ProgramData 'MigrationAssurance'\n"
+                "New-Item -ItemType Directory -Path $dir -Force | Out-Null\n"
+                "$bucket = (Get-SSMParameter -Name '/migration-assurance/snapshot-bucket').Value\n"
+                "Read-S3Object -BucketName $bucket -Key 'collector/Collect-ServerBaseline.ps1' -File (Join-Path $dir 'Collect-ServerBaseline.ps1') | Out-Null\n"
+                "& (Join-Path $dir 'Collect-ServerBaseline.ps1') -Role target -UploadToS3 -Bucket $bucket"
+            ),
         ),
     ]
 }
