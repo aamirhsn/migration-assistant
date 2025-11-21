@@ -1,0 +1,392 @@
+{
+  "schema_version": "1.0",
+  "collector_version": "1.4.0",
+  "collected_at": "2026-11-09T20:48:17+00:00",
+  "role": "source",
+  "server": {
+    "hostname": "APP-PAYROLL01",
+    "fqdn": "app-payroll01.corp.example.com",
+    "domain": "corp.example.com",
+    "environment": "production",
+    "location": "LON-DC1",
+    "ip_addresses": [
+      "10.10.4.21"
+    ]
+  },
+  "os": {
+    "caption": "Microsoft Windows Server 2016 Datacenter",
+    "version": "10.0.14393",
+    "build": "14393",
+    "architecture": "64-bit",
+    "install_date": "2023-01-09T20:48:17+00:00",
+    "last_boot": "2026-10-03T20:48:17+00:00",
+    "timezone": "GMT Standard Time",
+    "locale": "en-GB",
+    "activation_status": "Licensed",
+    "pending_reboot": false
+  },
+  "hardware": {
+    "manufacturer": "VMware, Inc.",
+    "model": "VMware7,1",
+    "cpu_cores": 4,
+    "memory_gb": 16,
+    "firmware": "UEFI",
+    "disks": [
+      {
+        "drive": "C:",
+        "size_gb": 100,
+        "free_gb": 41.2,
+        "filesystem": "NTFS",
+        "is_system": true
+      },
+      {
+        "drive": "D:",
+        "size_gb": 200,
+        "free_gb": 120.5,
+        "filesystem": "NTFS"
+      }
+    ]
+  },
+  "network": {
+    "adapters": [
+      {
+        "name": "Ethernet0",
+        "ip_addresses": [
+          "10.10.4.21"
+        ],
+        "gateway": "10.10.4.1",
+        "dns_servers": [
+          "10.10.0.10",
+          "10.10.0.11"
+        ],
+        "dhcp_enabled": true,
+        "mac_address": "00:50:56:8A:12:34"
+      }
+    ],
+    "listening_ports": [
+      {
+        "port": 3389,
+        "protocol": "TCP",
+        "process": "svchost"
+      },
+      {
+        "port": 5985,
+        "protocol": "TCP",
+        "process": "System"
+      },
+      {
+        "port": 443,
+        "protocol": "TCP",
+        "process": "System (http.sys)"
+      },
+      {
+        "port": 8443,
+        "protocol": "TCP",
+        "process": "PayrollService"
+      }
+    ],
+    "established_connections": [
+      {
+        "remote_address": "10.10.0.10",
+        "remote_port": 389,
+        "process": "lsass",
+        "remote_hostname": "dc01.corp.example.com"
+      },
+      {
+        "remote_address": "10.10.0.10",
+        "remote_port": 88,
+        "process": "lsass",
+        "remote_hostname": "dc01.corp.example.com"
+      },
+      {
+        "remote_address": "10.10.6.40",
+        "remote_port": 1433,
+        "process": "PayrollService",
+        "remote_hostname": "sql-prd01.corp.example.com"
+      },
+      {
+        "remote_address": "10.10.7.15",
+        "remote_port": 445,
+        "process": "PayrollService",
+        "remote_hostname": null
+      }
+    ],
+    "connectivity_tests": [
+      {
+        "target": "dc01.corp.example.com",
+        "port": 389,
+        "success": true,
+        "latency_ms": 0.9,
+        "purpose": "Domain controller LDAP"
+      },
+      {
+        "target": "dc01.corp.example.com",
+        "port": 88,
+        "success": true,
+        "latency_ms": 0.8,
+        "purpose": "Kerberos"
+      },
+      {
+        "target": "sql-prd01.corp.example.com",
+        "port": 1433,
+        "success": true,
+        "latency_ms": 1.1,
+        "purpose": "Payroll database (PayrollService)"
+      }
+    ],
+    "hosts_file_entries": [],
+    "firewall_profiles": {
+      "Domain": true,
+      "Private": true,
+      "Public": true
+    }
+  },
+  "dns": {
+    "primary_suffix": "corp.example.com",
+    "search_suffixes": [
+      "corp.example.com",
+      "example.com"
+    ],
+    "servers": [
+      "10.10.0.10",
+      "10.10.0.11"
+    ],
+    "resolution_tests": [
+      {
+        "name": "dc01.corp.example.com",
+        "resolved": true,
+        "addresses": [
+          "10.10.0.10"
+        ]
+      },
+      {
+        "name": "dc02.corp.example.com",
+        "resolved": true,
+        "addresses": [
+          "10.10.1.11"
+        ]
+      },
+      {
+        "name": "sql-prd01.corp.example.com",
+        "resolved": true,
+        "addresses": [
+          "10.10.2.12"
+        ]
+      },
+      {
+        "name": "fileshare.corp.example.com",
+        "resolved": true,
+        "addresses": [
+          "10.10.3.13"
+        ]
+      }
+    ]
+  },
+  "identity": {
+    "domain_joined": true,
+    "domain": "corp.example.com",
+    "ad_site": "London",
+    "domain_controller": "dc01.corp.example.com",
+    "secure_channel_ok": true,
+    "kerberos_tgt_ok": true,
+    "time_source": "dc01.corp.example.com",
+    "time_skew_seconds": 0.8,
+    "spns": [
+      "HOST/APP-PAYROLL01",
+      "HOST/app-payroll01.corp.example.com",
+      "HTTP/payroll.corp.example.com"
+    ]
+  },
+  "applications": [
+    {
+      "name": "Microsoft Visual C++ 2015-2022 Redistributable (x64)",
+      "version": "14.38.33130",
+      "publisher": "Microsoft Corporation"
+    },
+    {
+      "name": "CrowdStrike Windows Sensor",
+      "version": "7.10.17706",
+      "publisher": "CrowdStrike, Inc."
+    },
+    {
+      "name": "VMware Tools",
+      "version": "12.3.0",
+      "publisher": "VMware, Inc."
+    },
+    {
+      "name": "Contoso Payroll",
+      "version": "8.2.1",
+      "publisher": "Contoso Ltd"
+    },
+    {
+      "name": "Microsoft ODBC Driver 17 for SQL Server",
+      "version": "17.10.5.1",
+      "publisher": "Microsoft Corporation"
+    }
+  ],
+  "services": [
+    {
+      "name": "W32Time",
+      "display_name": "Windows Time",
+      "status": "Running",
+      "start_mode": "Auto",
+      "account": "NT AUTHORITY\\LocalService"
+    },
+    {
+      "name": "Netlogon",
+      "display_name": "Netlogon",
+      "status": "Running",
+      "start_mode": "Auto",
+      "account": "LocalSystem"
+    },
+    {
+      "name": "Dnscache",
+      "display_name": "DNS Client",
+      "status": "Running",
+      "start_mode": "Auto",
+      "account": "NT AUTHORITY\\NetworkService"
+    },
+    {
+      "name": "LanmanServer",
+      "display_name": "Server",
+      "status": "Running",
+      "start_mode": "Auto",
+      "account": "LocalSystem"
+    },
+    {
+      "name": "LanmanWorkstation",
+      "display_name": "Workstation",
+      "status": "Running",
+      "start_mode": "Auto",
+      "account": "NT AUTHORITY\\NetworkService"
+    },
+    {
+      "name": "WinRM",
+      "display_name": "Windows Remote Management",
+      "status": "Running",
+      "start_mode": "Auto",
+      "account": "NT AUTHORITY\\NetworkService"
+    },
+    {
+      "name": "EventLog",
+      "display_name": "Windows Event Log",
+      "status": "Running",
+      "start_mode": "Auto",
+      "account": "NT AUTHORITY\\LocalService"
+    },
+    {
+      "name": "Schedule",
+      "display_name": "Task Scheduler",
+      "status": "Running",
+      "start_mode": "Auto",
+      "account": "LocalSystem"
+    },
+    {
+      "name": "gupdate",
+      "display_name": "Google Update",
+      "status": "Stopped",
+      "start_mode": "Auto",
+      "account": "LocalSystem"
+    },
+    {
+      "name": "VMTools",
+      "display_name": "VMware Tools",
+      "status": "Running",
+      "start_mode": "Auto",
+      "account": "LocalSystem"
+    },
+    {
+      "name": "PayrollService",
+      "display_name": "Contoso Payroll Engine",
+      "status": "Running",
+      "start_mode": "Auto",
+      "account": "CORP\\svc_payroll"
+    },
+    {
+      "name": "W3SVC",
+      "display_name": "World Wide Web Publishing Service",
+      "status": "Running",
+      "start_mode": "Auto",
+      "account": "LocalSystem"
+    },
+    {
+      "name": "WAS",
+      "display_name": "Windows Process Activation Service",
+      "status": "Running",
+      "start_mode": "Manual",
+      "account": "LocalSystem"
+    }
+  ],
+  "scheduled_tasks": [
+    {
+      "name": "GoogleUpdateTaskMachineCore",
+      "path": "\\",
+      "state": "Ready",
+      "run_as": "SYSTEM",
+      "last_result": 0,
+      "enabled": true
+    },
+    {
+      "name": "Payroll-NightlyExport",
+      "path": "\\Contoso\\",
+      "state": "Ready",
+      "run_as": "CORP\\svc_payroll",
+      "last_result": 0,
+      "enabled": true
+    }
+  ],
+  "service_accounts": [
+    {
+      "account": "CORP\\svc_payroll",
+      "type": "domain",
+      "used_by": [
+        "PayrollService",
+        "Payroll-NightlyExport"
+      ]
+    }
+  ],
+  "roles_features": [
+    "FileAndStorage-Services",
+    "Storage-Services",
+    "Web-Server",
+    "Web-Asp-Net45"
+  ],
+  "certificates": [
+    {
+      "subject": "CN=app-payroll01.corp.example.com",
+      "thumbprint": "APPPAYROLL01A1B2C3D4E5F60718293A4B5C6D7E",
+      "not_after": "2027-09-05T20:48:17+00:00",
+      "store": "LocalMachine\\My",
+      "has_private_key": true
+    }
+  ],
+  "shares": [
+    {
+      "name": "ADMIN$",
+      "path": "C:\\Windows"
+    },
+    {
+      "name": "C$",
+      "path": "C:\\"
+    }
+  ],
+  "performance": {
+    "sample_window_minutes": 10080,
+    "cpu_avg_pct": 22.0,
+    "cpu_p95_pct": 48.0,
+    "memory_avg_pct": 61.0,
+    "disk_latency_ms": 4.2,
+    "network_mbps": 35.0
+  },
+  "event_logs": [
+    {
+      "log": "System",
+      "event_id": 10016,
+      "level": "Warning",
+      "source": "DistributedCOM",
+      "time_created": "2026-11-29T14:48:17+00:00",
+      "message": "The application-specific permission settings do not grant Local Activation permission...",
+      "count": 42
+    }
+  ]
+}
