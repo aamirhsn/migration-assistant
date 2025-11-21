@@ -1,0 +1,439 @@
+{
+  "schema_version": "1.0",
+  "collector_version": "1.4.0",
+  "collected_at": "2026-11-30T18:24:17+00:00",
+  "role": "target",
+  "server": {
+    "hostname": "APP-PAYROLL01",
+    "fqdn": "app-payroll01.corp.example.com",
+    "domain": "corp.example.com",
+    "environment": "production",
+    "location": "eu-west-2",
+    "ip_addresses": [
+      "10.20.4.21"
+    ],
+    "instance_id": "i-0a1b2c3d4e5f60001"
+  },
+  "os": {
+    "caption": "Microsoft Windows Server 2016 Datacenter",
+    "version": "10.0.14393",
+    "build": "14393",
+    "architecture": "64-bit",
+    "install_date": "2023-01-09T20:48:17+00:00",
+    "last_boot": "2026-11-30T12:24:17+00:00",
+    "timezone": "GMT Standard Time",
+    "locale": "en-GB",
+    "activation_status": "Licensed",
+    "pending_reboot": false
+  },
+  "hardware": {
+    "manufacturer": "Amazon EC2",
+    "model": "m6i.xlarge",
+    "cpu_cores": 4,
+    "memory_gb": 16,
+    "firmware": "UEFI",
+    "disks": [
+      {
+        "drive": "C:",
+        "size_gb": 100,
+        "free_gb": 41.2,
+        "filesystem": "NTFS",
+        "is_system": true
+      },
+      {
+        "drive": "D:",
+        "size_gb": 200,
+        "free_gb": 120.5,
+        "filesystem": "NTFS"
+      }
+    ]
+  },
+  "network": {
+    "adapters": [
+      {
+        "name": "Ethernet",
+        "ip_addresses": [
+          "10.20.4.21"
+        ],
+        "gateway": "10.20.4.1",
+        "dns_servers": [
+          "10.20.0.2"
+        ],
+        "dhcp_enabled": true,
+        "mac_address": "0A:1B:2C:3D:4E:5F"
+      }
+    ],
+    "listening_ports": [
+      {
+        "port": 3389,
+        "protocol": "TCP",
+        "process": "svchost"
+      },
+      {
+        "port": 5985,
+        "protocol": "TCP",
+        "process": "System"
+      },
+      {
+        "port": 443,
+        "protocol": "TCP",
+        "process": "System (http.sys)"
+      }
+    ],
+    "established_connections": [
+      {
+        "remote_address": "10.10.0.10",
+        "remote_port": 389,
+        "process": "lsass",
+        "remote_hostname": "dc01.corp.example.com"
+      },
+      {
+        "remote_address": "10.10.0.10",
+        "remote_port": 88,
+        "process": "lsass",
+        "remote_hostname": "dc01.corp.example.com"
+      },
+      {
+        "remote_address": "10.10.6.40",
+        "remote_port": 1433,
+        "process": "PayrollService",
+        "remote_hostname": "sql-prd01.corp.example.com"
+      },
+      {
+        "remote_address": "10.10.7.15",
+        "remote_port": 445,
+        "process": "PayrollService",
+        "remote_hostname": null
+      }
+    ],
+    "connectivity_tests": [
+      {
+        "target": "dc01.corp.example.com",
+        "port": 389,
+        "success": true,
+        "latency_ms": 0.9,
+        "purpose": "Domain controller LDAP"
+      },
+      {
+        "target": "dc01.corp.example.com",
+        "port": 88,
+        "success": true,
+        "latency_ms": 0.8,
+        "purpose": "Kerberos"
+      },
+      {
+        "target": "sql-prd01.corp.example.com",
+        "port": 1433,
+        "success": false,
+        "latency_ms": 1.1,
+        "purpose": "Payroll database (PayrollService) - name resolution"
+      }
+    ],
+    "hosts_file_entries": [],
+    "firewall_profiles": {
+      "Domain": true,
+      "Private": true,
+      "Public": true
+    }
+  },
+  "dns": {
+    "primary_suffix": "corp.example.com",
+    "search_suffixes": [
+      "eu-west-2.compute.internal"
+    ],
+    "servers": [
+      "10.20.0.2"
+    ],
+    "resolution_tests": [
+      {
+        "name": "dc01.corp.example.com",
+        "resolved": false,
+        "addresses": []
+      },
+      {
+        "name": "dc02.corp.example.com",
+        "resolved": false,
+        "addresses": []
+      },
+      {
+        "name": "sql-prd01.corp.example.com",
+        "resolved": false,
+        "addresses": []
+      },
+      {
+        "name": "fileshare.corp.example.com",
+        "resolved": false,
+        "addresses": []
+      }
+    ]
+  },
+  "identity": {
+    "domain_joined": true,
+    "domain": "corp.example.com",
+    "ad_site": "London",
+    "domain_controller": "dc01.corp.example.com",
+    "secure_channel_ok": false,
+    "kerberos_tgt_ok": false,
+    "time_source": "dc01.corp.example.com",
+    "time_skew_seconds": 0.3,
+    "spns": [
+      "HOST/APP-PAYROLL01",
+      "HOST/app-payroll01.corp.example.com",
+      "HTTP/payroll.corp.example.com"
+    ]
+  },
+  "applications": [
+    {
+      "name": "Microsoft Visual C++ 2015-2022 Redistributable (x64)",
+      "version": "14.38.33130",
+      "publisher": "Microsoft Corporation"
+    },
+    {
+      "name": "CrowdStrike Windows Sensor",
+      "version": "7.10.17706",
+      "publisher": "CrowdStrike, Inc."
+    },
+    {
+      "name": "Contoso Payroll",
+      "version": "8.2.1",
+      "publisher": "Contoso Ltd"
+    },
+    {
+      "name": "Microsoft ODBC Driver 17 for SQL Server",
+      "version": "17.10.5.1",
+      "publisher": "Microsoft Corporation"
+    },
+    {
+      "name": "Amazon SSM Agent",
+      "version": "3.3.1142.0",
+      "publisher": "Amazon Web Services"
+    },
+    {
+      "name": "AWS PV Drivers",
+      "version": "8.4.3",
+      "publisher": "Amazon Web Services"
+    },
+    {
+      "name": "Amazon CloudWatch Agent",
+      "version": "1.300041.0",
+      "publisher": "Amazon"
+    }
+  ],
+  "services": [
+    {
+      "name": "W32Time",
+      "display_name": "Windows Time",
+      "status": "Running",
+      "start_mode": "Auto",
+      "account": "NT AUTHORITY\\LocalService"
+    },
+    {
+      "name": "Netlogon",
+      "display_name": "Netlogon",
+      "status": "Running",
+      "start_mode": "Auto",
+      "account": "LocalSystem"
+    },
+    {
+      "name": "Dnscache",
+      "display_name": "DNS Client",
+      "status": "Running",
+      "start_mode": "Auto",
+      "account": "NT AUTHORITY\\NetworkService"
+    },
+    {
+      "name": "LanmanServer",
+      "display_name": "Server",
+      "status": "Running",
+      "start_mode": "Auto",
+      "account": "LocalSystem"
+    },
+    {
+      "name": "LanmanWorkstation",
+      "display_name": "Workstation",
+      "status": "Running",
+      "start_mode": "Auto",
+      "account": "NT AUTHORITY\\NetworkService"
+    },
+    {
+      "name": "WinRM",
+      "display_name": "Windows Remote Management",
+      "status": "Running",
+      "start_mode": "Auto",
+      "account": "NT AUTHORITY\\NetworkService"
+    },
+    {
+      "name": "EventLog",
+      "display_name": "Windows Event Log",
+      "status": "Running",
+      "start_mode": "Auto",
+      "account": "NT AUTHORITY\\LocalService"
+    },
+    {
+      "name": "Schedule",
+      "display_name": "Task Scheduler",
+      "status": "Running",
+      "start_mode": "Auto",
+      "account": "LocalSystem"
+    },
+    {
+      "name": "gupdate",
+      "display_name": "Google Update",
+      "status": "Stopped",
+      "start_mode": "Auto",
+      "account": "LocalSystem"
+    },
+    {
+      "name": "PayrollService",
+      "display_name": "Contoso Payroll Engine",
+      "status": "Stopped",
+      "start_mode": "Auto",
+      "account": "CORP\\svc_payroll"
+    },
+    {
+      "name": "W3SVC",
+      "display_name": "World Wide Web Publishing Service",
+      "status": "Running",
+      "start_mode": "Auto",
+      "account": "LocalSystem"
+    },
+    {
+      "name": "WAS",
+      "display_name": "Windows Process Activation Service",
+      "status": "Running",
+      "start_mode": "Manual",
+      "account": "LocalSystem"
+    },
+    {
+      "name": "AmazonSSMAgent",
+      "display_name": "Amazon SSM Agent",
+      "status": "Running",
+      "start_mode": "Auto",
+      "account": "LocalSystem"
+    },
+    {
+      "name": "AmazonCloudWatchAgent",
+      "display_name": "Amazon CloudWatch Agent",
+      "status": "Running",
+      "start_mode": "Auto",
+      "account": "LocalSystem"
+    }
+  ],
+  "scheduled_tasks": [
+    {
+      "name": "GoogleUpdateTaskMachineCore",
+      "path": "\\",
+      "state": "Ready",
+      "run_as": "SYSTEM",
+      "last_result": 0,
+      "enabled": true
+    },
+    {
+      "name": "Payroll-NightlyExport",
+      "path": "\\Contoso\\",
+      "state": "Ready",
+      "run_as": "CORP\\svc_payroll",
+      "last_result": -2147023570,
+      "enabled": true
+    }
+  ],
+  "service_accounts": [
+    {
+      "account": "CORP\\svc_payroll",
+      "type": "domain",
+      "used_by": [
+        "PayrollService",
+        "Payroll-NightlyExport"
+      ]
+    }
+  ],
+  "roles_features": [
+    "FileAndStorage-Services",
+    "Storage-Services",
+    "Web-Server",
+    "Web-Asp-Net45"
+  ],
+  "certificates": [
+    {
+      "subject": "CN=app-payroll01.corp.example.com",
+      "thumbprint": "APPPAYROLL01A1B2C3D4E5F60718293A4B5C6D7E",
+      "not_after": "2027-09-05T20:48:17+00:00",
+      "store": "LocalMachine\\My",
+      "has_private_key": true
+    }
+  ],
+  "shares": [
+    {
+      "name": "ADMIN$",
+      "path": "C:\\Windows"
+    },
+    {
+      "name": "C$",
+      "path": "C:\\"
+    }
+  ],
+  "performance": {
+    "sample_window_minutes": 10080,
+    "cpu_avg_pct": 22.0,
+    "cpu_p95_pct": 48.0,
+    "memory_avg_pct": 61.0,
+    "disk_latency_ms": 4.2,
+    "network_mbps": 35.0
+  },
+  "event_logs": [
+    {
+      "log": "System",
+      "event_id": 10016,
+      "level": "Warning",
+      "source": "DistributedCOM",
+      "time_created": "2026-11-30T17:24:17+00:00",
+      "message": "The application-specific permission settings do not grant Local Activation permission...",
+      "count": 42
+    },
+    {
+      "log": "System",
+      "event_id": 1014,
+      "level": "Warning",
+      "source": "Microsoft-Windows-DNS-Client",
+      "time_created": "2026-11-30T19:48:17+00:00",
+      "message": "Name resolution for the name _ldap._tcp.dc._msdcs.corp.example.com timed out after none of the configured DNS servers responded.",
+      "count": 58
+    },
+    {
+      "log": "System",
+      "event_id": 5719,
+      "level": "Error",
+      "source": "NETLOGON",
+      "time_created": "2026-11-30T19:48:17+00:00",
+      "message": "This computer was not able to set up a secure session with a domain controller in domain CORP due to the following: There are currently no logon servers available to service the logon request.",
+      "count": 14
+    },
+    {
+      "log": "System",
+      "event_id": 7000,
+      "level": "Error",
+      "source": "Service Control Manager",
+      "time_created": "2026-11-30T19:48:17+00:00",
+      "message": "The Contoso Payroll Engine service failed to start due to the following error: The service did not start due to a logon failure.",
+      "count": 6
+    },
+    {
+      "log": "System",
+      "event_id": 7038,
+      "level": "Error",
+      "source": "Service Control Manager",
+      "time_created": "2026-11-30T19:48:17+00:00",
+      "message": "The PayrollService service was unable to log on as CORP\\svc_payroll with the currently configured password due to the following error: There are currently no logon servers available to service the logon request.",
+      "count": 6
+    },
+    {
+      "log": "System",
+      "event_id": 1129,
+      "level": "Error",
+      "source": "Microsoft-Windows-GroupPolicy",
+      "time_created": "2026-11-30T19:48:17+00:00",
+      "message": "The processing of Group Policy failed because of lack of network connectivity to a domain controller.",
+      "count": 9
+    }
+  ]
+}
