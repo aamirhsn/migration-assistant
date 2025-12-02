@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import threading
 import time
 import uuid
 from functools import lru_cache
@@ -28,14 +29,24 @@ from .auth import APPROVER, OPERATOR, Caller, get_caller, require
 log = get_logger(__name__)
 
 
+_platform_lock = threading.Lock()
+
+
 @lru_cache(maxsize=1)
-def get_platform() -> Platform:
+def _build_platform() -> Platform:
     platform = Platform()
     if platform.settings.is_local and platform.settings.seed_demo_data:
         from ..demo import seed
 
         seed(platform)
     return platform
+
+
+def get_platform() -> Platform:
+    # FastAPI resolves dependencies in a thread pool; the first concurrent requests must not
+    # each build (and seed) their own platform.
+    with _platform_lock:
+        return _build_platform()
 
 
 # --- request bodies ------------------------------------------------------------------
@@ -186,6 +197,25 @@ def create_app() -> FastAPI:
     @app.post("/api/troubleshooting/{result_id}/confirm")
     def confirm(result_id: str, body: ConfirmRequest, p: Platform = P, caller: Caller = Depends(get_caller)):
         return p.confirm_resolution(result_id, body.root_cause_index, caller.user, body.note)
+
+    # agentic investigation
+    @app.post("/api/servers/{server_id}/investigations", status_code=202)
+    def start_investigation(server_id: str, body: TroubleshootRequest, p: Platform = P, caller: Caller = Depends(get_caller)):
+        return p.investigations.start(server_id, body.question, caller.user)
+
+    @app.get("/api/servers/{server_id}/investigations")
+    def list_investigations(server_id: str, p: Platform = P):
+        return p.investigations.list(server_id)
+
+    @app.get("/api/investigations/{investigation_id}")
+    def get_investigation(investigation_id: str, p: Platform = P):
+        return p.investigations.get(investigation_id)
+
+    @app.get("/api/diagnostics")
+    def diagnostics():
+        from ..agent import DIAGNOSTICS
+
+        return [{"id": d.id, "title": d.title, "when_to_use": d.when_to_use, "ssm_document": d.ssm_document, "script": d.script, "parameters": [p.__dict__ for p in d.parameters]} for d in DIAGNOSTICS.values()]
 
     # remediation
     @app.get("/api/runbooks")

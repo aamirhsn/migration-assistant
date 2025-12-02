@@ -6,7 +6,7 @@ from fastapi.testclient import TestClient
 def client(platform, monkeypatch):
     from assurance.api import app as app_module
 
-    app_module.get_platform.cache_clear()
+    app_module._build_platform.cache_clear()
     monkeypatch.setattr(app_module, "get_platform", lambda: platform)
     application = app_module.create_app()
     application.dependency_overrides[app_module.get_platform] = lambda: platform

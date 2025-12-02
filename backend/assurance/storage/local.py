@@ -6,6 +6,7 @@ import json
 import re
 import shutil
 import threading
+import uuid
 from pathlib import Path
 
 from pydantic import BaseModel
@@ -29,7 +30,7 @@ class LocalRepository(Repository):
     # helpers
     def _write(self, path: Path, data: str) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)
-        tmp = path.with_suffix(path.suffix + ".tmp")
+        tmp = path.with_name(f"{path.name}.{uuid.uuid4().hex}.tmp")  # unique per writer: atomic under concurrency
         tmp.write_text(data, encoding="utf-8")
         tmp.replace(path)
 

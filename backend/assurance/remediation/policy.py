@@ -56,15 +56,23 @@ def assess_command(command: str) -> CommandAssessment:
         return CommandAssessment("forbidden", sorted(set(reasons)))
 
     state_changing: list[str] = []
-    # Hashtable / script-block literals contain ';' but are arguments, not statements.
-    flattened = re.sub(r"@\{[^{}]*\}", "@{}", lowered)
-    flattened = re.sub(r"(?<![@$])\{[^{}]*\}", "{}", flattened)
-    for raw in re.split(r"[;\n|]", flattened):
-        stmt = raw.strip()
+    # Every statement is analysed, including those inside script blocks and hashtables
+    # ({ … }), so a mutating command cannot hide inside ForEach-Object { … } or @{ e={ … } }.
+    for raw in re.split(r"[;\n|{}]", lowered):
+        stmt = raw.strip().lstrip("@(").strip()
         if not stmt or stmt.startswith("#"):
             continue
-        if stmt.startswith("$") and "=" in stmt.split("(")[0]:
-            stmt = stmt.split("=", 1)[1].strip()
+        # Assignment or hashtable entry (x = …, $v = …): judge the right-hand side.
+        m = re.match(r"^\$?[\w.:\[\]]+\s*=(?!=)\s*(.*)$", stmt)
+        if m:
+            stmt = m.group(1).strip().lstrip("@(").strip()
+            if not stmt:
+                continue
+        if re.search(r"\.(delete|remove\w*|kill|stop|start|set\w*|change|create|invoke\w*|terminate|uninstall|install)\s*\(", stmt):
+            state_changing.append(stmt.split("(")[0])
+            continue
+        if stmt[0] in "$'\"-0123456789)":  # expressions, literals, parameter continuations
+            continue
         if any(stmt.startswith(exe) for exe in READ_ONLY_EXES):
             continue
         m = re.match(r"([a-z]+)-[a-z]+", stmt)
