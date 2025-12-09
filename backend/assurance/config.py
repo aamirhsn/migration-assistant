@@ -67,6 +67,12 @@ class Settings:
     require_approval: bool = True
     allow_self_approval: bool = False
 
+    # Agentic investigation
+    investigation_mode: str = "thread"  # thread (local) | lambda (async Lambda) | sync (tests)
+    investigation_max_turns: int = 14
+    investigation_max_diagnostics: int = 10
+    investigation_max_seconds: int = 600
+
     # Seed demo data on first start in local mode
     seed_demo_data: bool = True
 
@@ -109,6 +115,10 @@ def load_settings() -> Settings:
         ssm_execution_role_arn=os.getenv("MA_SSM_EXECUTION_ROLE_ARN") or None,
         require_approval=_bool("MA_REQUIRE_APPROVAL", True),
         allow_self_approval=_bool("MA_ALLOW_SELF_APPROVAL", False),
+        investigation_mode=os.getenv("MA_INVESTIGATION_MODE", "lambda" if mode == Mode.AWS else "thread"),
+        investigation_max_turns=int(os.getenv("MA_INVESTIGATION_MAX_TURNS", "14")),
+        investigation_max_diagnostics=int(os.getenv("MA_INVESTIGATION_MAX_DIAGNOSTICS", "10")),
+        investigation_max_seconds=int(os.getenv("MA_INVESTIGATION_MAX_SECONDS", "600")),
         seed_demo_data=_bool("MA_SEED_DEMO_DATA", mode == Mode.LOCAL),
     )
 

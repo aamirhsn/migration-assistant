@@ -63,6 +63,8 @@ Globals:
         MA_REQUIRE_APPROVAL: "true"
         MA_ALLOW_SELF_APPROVAL: "false"
         MA_SEED_DEMO_DATA: "false"
+        MA_INVESTIGATION_MODE: lambda
+        MA_WORKFLOW_FUNCTION_NAME: !Sub "migration-assurance-workflow-${Stage}"
 
 Resources:
   # ---------------------------------------------------------------- encryption & storage
@@ -245,8 +247,9 @@ Resources:
   WorkflowFunction:
     Type: AWS::Serverless::Function
     Properties:
+      FunctionName: !Sub "migration-assurance-workflow-${Stage}"
       Handler: assurance.aws.handlers.workflow
-      Timeout: 300
+      Timeout: 900
       Role: !GetAtt WorkflowRole.Arn
 
   # ---------------------------------------------------------------- least-privilege roles
@@ -322,6 +325,13 @@ Resources:
         - !Ref DataAccessPolicy
         - !Ref AiAccessPolicy
         - !Ref RemediationPolicy
+      Policies:
+        - PolicyName: start-investigations
+          PolicyDocument:
+            Statement:
+              - Effect: Allow
+                Action: lambda:InvokeFunction
+                Resource: !Sub "arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:migration-assurance-workflow-${Stage}"
 
   IngestRole:
     Type: AWS::IAM::Role
