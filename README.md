@@ -10,6 +10,7 @@ It complements AWS Application Discovery Service, Migration Portfolio Assessment
 | Pre-migration readiness: explainable score, blockers, risk classification, dependency map | ✅ |
 | Post-migration validation: source-vs-target comparison that separates expected changes from regressions | ✅ |
 | AI troubleshooting: Amazon Bedrock (Claude), evidence-cited root causes ordered by cause and effect, historical incident correlation | ✅ |
+| **Agentic investigation**: Claude plans its own checks in a tool-use loop, runs read-only diagnostics on the instance via SSM, consults past incidents, proposes fixes in order; live trace in the UI | ✅ |
 | Controlled remediation: catalogued SSM runbooks, policy validation, two-person approval, audit trail, post-remediation validation | ✅ |
 | Historical knowledge base: local retriever, or Bedrock Knowledge Bases; confirmed outcomes feed back in | ✅ |
 | Web dashboard for all of the above | ✅ |
@@ -43,6 +44,9 @@ Local mode seeds eight simulated servers and nine historical incidents on first 
 5. **Request remediation** on `RB-DNS-SET-SERVERS` as *Alice*. Switch the persona to *Bob* (the approver), then approve and execute. The simulated SSM run fixes DNS, and validation shows `dns: fail → pass` while identity still fails.
 6. Repeat with `RB-SECURE-CHANNEL-REPAIR`, then `RB-SERVICE-ACCOUNT-RESET`. The server becomes healthy. Running the service restart *first* fails with 1069, which is why the order matters.
 7. **Confirm root cause** feeds the outcome back into the knowledge base.
+8. **Agent investigation** (reset the demo first): ask "PayrollService will not start after cutover. Why?". Watch the trace as the agent reads the validation report, searches past incidents, runs live read-only diagnostics (DNS config, DC locator, secure channel, TCP, service) and proposes the four fixes in dependency order. Apply the DNS fix, investigate again, and the agent rules DNS out: the DC locator now succeeds, so the secure channel becomes the top cause.
+
+> In local mode the investigation is driven by a **scripted stand-in, not an LLM**, and the UI says so. Set `MA_AI_PROVIDER=bedrock` (plus `AWS_REGION` and credentials) to have Claude plan the investigation.
 
 Other scenarios:
 
@@ -61,6 +65,7 @@ backend/     Python package `assurance`
   models/       baseline schema (collector contract) and result models
   engine/       deterministic readiness + comparison rules
   ai/           evidence index, Bedrock reasoner, offline reasoner, policy post-processing
+  agent/        investigation agent: tools, read-only diagnostics catalogue, Bedrock tool-use loop, budgets
   knowledge/    local hybrid retriever, Bedrock Knowledge Bases
   remediation/  runbook catalogue, policy, approval workflow, SSM/simulated executors
   storage/      local JSON or DynamoDB + S3
@@ -104,7 +109,9 @@ Everything is set by environment variables (`backend/assurance/config.py`). No c
 | `MA_BEDROCK_FALLBACK_MODEL_ID` | `anthropic.claude-opus-4-8` | Retried when the primary model declines a request |
 | `MA_BEDROCK_EFFORT` | `high` | Reasoning effort |
 | `MA_KNOWLEDGE_BASE_ID` | — | Turns on Bedrock Knowledge Bases retrieval |
-| `MA_EXECUTOR` | mode | `simulated` or `ssm` |
+| `MA_EXECUTOR` | mode | `simulated` or `ssm` (remediation and agent diagnostics) |
+| `MA_INVESTIGATION_MAX_TURNS` / `_MAX_DIAGNOSTICS` / `_MAX_SECONDS` | `14` / `10` / `600` | Agent budgets |
+| `MA_INVESTIGATION_MODE` | `thread` locally, `lambda` in AWS | How investigations run in the background |
 | `MA_REQUIRE_APPROVAL` / `MA_ALLOW_SELF_APPROVAL` | `true` / `false` | Approval gate |
 | `AWS_REGION` | — | Required for any AWS integration |
 
@@ -116,7 +123,7 @@ You can mix modes. For example, `MA_MODE=local MA_AI_PROVIDER=bedrock AWS_REGION
 cd infra
 sam build --use-container          # arm64 Lambda; builds pydantic-core for the target
 sam deploy --guided                # parameters: Stage, BedrockModelId, KnowledgeBaseId, AlarmEmail …
-python deploy_ssm_documents.py --region <region>   # MA-* documents from the runbook catalogue
+python deploy_ssm_documents.py --region <region>   # MA-* runbooks and MA-Diag-* read-only diagnostics
 aws s3 cp ../collector/Collect-ServerBaseline.ps1 s3://<SnapshotBucket>/collector/
 ```
 
@@ -135,6 +142,6 @@ Then:
 ## Tests
 
 ```bash
-cd backend && pytest          # 42 tests: engines, policy, AI post-processing, remediation, API, DynamoDB/S3 (moto)
+cd backend && pytest          # 59 tests: engines, policy, AI post-processing, remediation, API, DynamoDB/S3 (moto)
 cd frontend && npm run build  # type-check + build
 ```

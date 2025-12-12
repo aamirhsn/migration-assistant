@@ -1,13 +1,14 @@
 import { ArrowLeft, BadgeCheck, Bot, RefreshCw, Sparkles, Wrench } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
+import { InvestigationPanel } from "../components/investigation";
 import { RemediationCard, RequestDialog } from "../components/remediation";
 import { Callout, CheckIcon, ConfidenceBar, ErrorBox, FindingList, Loading, ScoreRing, StatusBadge, useToast } from "../components/ui";
 import { api } from "../lib/api";
 import { fmtDate, fmtValue, label, useAsync } from "../lib/hooks";
 import type { Baseline, ComparisonReport, RecommendedAction, RemediationRequest, ServerProfile, TroubleshootingResult } from "../lib/types";
 
-type Tab = "profile" | "readiness" | "validation" | "ai" | "remediation";
+type Tab = "profile" | "readiness" | "validation" | "agent" | "ai" | "remediation";
 
 export default function ServerDetail({ onChanged }: { onChanged: () => void }) {
   const { id = "" } = useParams();
@@ -49,7 +50,8 @@ export default function ServerDetail({ onChanged }: { onChanged: () => void }) {
             ["profile", "Server intelligence", null],
             ["readiness", "Readiness", p.readiness?.findings.length],
             ["validation", "Source vs target", p.comparison?.findings.length],
-            ["ai", "AI troubleshooting", p.troubleshooting.length || null],
+            ["agent", "Agent investigation", p.investigations.length || null],
+            ["ai", "Quick AI analysis", p.troubleshooting.length || null],
             ["remediation", "Remediation", p.remediations.length || null],
           ] as [Tab, string, number | null | undefined][]
         ).map(([key, text, n]) => (
@@ -63,6 +65,7 @@ export default function ServerDetail({ onChanged }: { onChanged: () => void }) {
       {active === "profile" && <ProfileTab p={p} />}
       {active === "readiness" && <ReadinessTab p={p} onRefresh={refresh} />}
       {active === "validation" && <ValidationTab p={p} onRefresh={refresh} />}
+      {active === "agent" && <InvestigationPanel serverId={s.server_id} history={p.investigations} onRefresh={refresh} />}
       {active === "ai" && <AiTab p={p} onRefresh={refresh} />}
       {active === "remediation" && <RemediationTab p={p} onRefresh={refresh} />}
     </>

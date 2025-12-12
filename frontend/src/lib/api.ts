@@ -1,4 +1,5 @@
 import type {
+  Investigation,
   Incident,
   KnowledgeHit,
   Overview,
@@ -82,6 +83,8 @@ export const api = {
   rerunComparison: (id: string) => post(`/servers/${encodeURIComponent(id)}/comparison`),
   troubleshoot: (id: string, question?: string) => post<TroubleshootingResult>(`/servers/${encodeURIComponent(id)}/troubleshoot`, { question: question || null }),
   confirm: (resultId: string, index: number, note?: string) => post<Incident>(`/troubleshooting/${resultId}/confirm`, { root_cause_index: index, note }),
+  startInvestigation: (id: string, question?: string) => post<Investigation>(`/servers/${encodeURIComponent(id)}/investigations`, { question: question || null }),
+  investigation: (id: string) => request<Investigation>(`/investigations/${id}`),
   runbooks: () => request<Runbook[]>("/runbooks"),
   remediations: (serverId?: string) => request<RemediationRequest[]>(`/remediations${serverId ? `?server_id=${encodeURIComponent(serverId)}` : ""}`),
   requestRemediation: (body: { server_id: string; runbook_id: string; parameters: Record<string, string>; reason: string; troubleshooting_id?: string }) =>

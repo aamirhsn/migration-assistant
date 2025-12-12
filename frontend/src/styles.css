@@ -258,3 +258,22 @@ tr.expected td { color: var(--text-3); }
   .card-head .right { margin-left: 0; flex-wrap: wrap; }
 }
 .check svg { flex: none; }
+
+/* Investigation trace */
+.itrace { display: grid; }
+.istep { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 10px; }
+.istep-rail { display: flex; flex-direction: column; align-items: center; }
+.istep-rail::after { content: ""; flex: 1; width: 2px; background: var(--border); margin: 2px 0; }
+.istep:last-child .istep-rail::after { display: none; }
+.istep-dot { width: 26px; height: 26px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); display: grid; place-items: center; flex: none; }
+.istep.err .istep-dot { background: var(--bad-soft); color: var(--bad); }
+.istep-body { padding-bottom: 16px; display: grid; gap: 6px; min-width: 0; }
+.istep-head { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+.istep-reason { font-style: italic; color: var(--text-2); font-size: 13px; }
+.istep.hl .istep-body { background: var(--accent-soft); border-radius: 8px; padding: 8px; }
+.istep summary { cursor: pointer; font-size: 12.5px; }
+.istep-q { margin-bottom: 14px; padding: 10px 12px; border-radius: 8px; background: var(--surface-2); }
+.bad-text { color: var(--bad); }
+.chip.link { cursor: pointer; color: var(--accent); }
+.chip.link:hover { border-color: var(--accent); }
+.rank-sm { width: 20px; height: 20px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); display: inline-grid; place-items: center; font-weight: 650; font-size: 11px; flex: none; }

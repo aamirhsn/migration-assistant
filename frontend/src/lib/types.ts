@@ -216,6 +216,7 @@ export interface ServerProfile {
   comparison: ComparisonReport | null;
   troubleshooting: TroubleshootingResult[];
   remediations: RemediationRequest[];
+  investigations: InvestigationSummary[];
   snapshots: { role: string; key: string; collected: string }[];
 }
 
@@ -230,6 +231,57 @@ export interface Overview {
   incidents: number;
   mode: string;
   ai_provider: string;
+  agent_provider: string;
   knowledge_backend: string;
   executor: string;
+}
+
+export interface InvestigationStep {
+  id: string;
+  turn: number;
+  tool: string;
+  input: Record<string, unknown>;
+  reasoning?: string | null;
+  summary: string;
+  output: string;
+  is_error: boolean;
+  started_at: string;
+  duration_ms: number;
+}
+
+export interface ProposedRemediation {
+  step_id: string;
+  runbook_id: string;
+  parameters: Record<string, string>;
+  rationale: string;
+  addresses?: string | null;
+  executable: boolean;
+  policy_notes: string[];
+}
+
+export interface Investigation {
+  id: string;
+  server_id: string;
+  question?: string | null;
+  requested_by: string;
+  provider: string;
+  status: "running" | "completed" | "budget_exhausted" | "failed";
+  created_at: string;
+  finished_at?: string | null;
+  budget: { max_turns: number; max_diagnostics: number; max_seconds: number; turns: number; diagnostics: number };
+  steps: InvestigationStep[];
+  proposals: ProposedRemediation[];
+  conclusion?: { summary: string; root_causes: RootCause[]; next_checks: string[] } | null;
+  warnings: string[];
+  usage: Record<string, number>;
+  error?: string | null;
+}
+
+export interface InvestigationSummary {
+  id: string;
+  status: Investigation["status"];
+  created_at: string;
+  question?: string | null;
+  provider: string;
+  requested_by: string;
 }
