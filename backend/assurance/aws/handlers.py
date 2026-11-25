@@ -96,6 +96,9 @@ def workflow(event, context):
         if task == "troubleshoot":
             r = p.troubleshoot(server_id, event.get("question"))
             return {"server_id": server_id, "troubleshooting_id": r.id, "summary": r.summary, "executable_actions": sum(1 for a in r.actions if a.executable)}
+        if task == "investigate":
+            r = p.investigations.run(event["investigation_id"])
+            return {"investigation_id": r.id, "status": r.status.value}
         if task == "execute_remediation":
             r = p.remediation.execute(event["request_id"], event.get("actor", "stepfunctions"))
             return {"request_id": r.id, "status": r.status.value}

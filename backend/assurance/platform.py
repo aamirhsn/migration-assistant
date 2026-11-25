@@ -51,6 +51,10 @@ class Platform:
             allow_self_approval=self.settings.allow_self_approval,
             on_server_changed=self.refresh_server,
         )
+        from .agent import InvestigationService
+
+        s = self.settings
+        self.investigations = InvestigationService(self, s.investigation_max_turns, s.investigation_max_diagnostics, s.investigation_max_seconds, s.investigation_mode)
 
     # --- inventory ---------------------------------------------------------------
 
@@ -78,6 +82,7 @@ class Platform:
             "comparison": self.repo.latest_record(Kinds.COMPARISON, ComparisonReport, server_id),
             "troubleshooting": self.repo.list_records(Kinds.TROUBLESHOOTING, TroubleshootingResult, server_id)[:5],
             "remediations": self.repo.list_records(Kinds.REMEDIATION, RemediationRequest, server_id),
+            "investigations": [i.model_dump(include={"id", "status", "created_at", "question", "provider", "requested_by"}) for i in self.investigations.list(server_id)[:10]],
             "snapshots": self.repo.list_baselines(server_id),
         }
 
@@ -241,6 +246,7 @@ class Platform:
             "incidents": len(self.list_incidents()),
             "mode": self.settings.mode.value,
             "ai_provider": self.troubleshooter.reasoner.name,
+            "agent_provider": self.investigations.provider_name(),
             "knowledge_backend": self.kb.name,
             "executor": self.remediation.executor.name,
         }

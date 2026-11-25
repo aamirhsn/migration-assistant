@@ -48,6 +48,25 @@ All three entry points (API, ingest, workflow tasks) call the same `Platform` se
 4. **Fallback.** If Bedrock is throttled, unreachable or declines, the offline heuristic reasoner produces the same structure and the result carries a warning.
 5. **Prompt-injection hygiene.** Event-log messages, knowledge-base content and the engineer's question are wrapped in `<untrusted>` tags. The system prompt says to treat them as data only.
 
+## Agentic investigation
+
+`agent/` adds a real agent loop next to the single-call analysis:
+
+```
+briefing ─▶ Claude (Bedrock, adaptive thinking, strict tools) ─▶ tool calls
+   ▲                                                            │
+   └─ tool results [S1], [S2]…  ◀─ Toolbox: validate → run read-only → record step
+```
+
+- **Tools.** `get_validation_report`, `get_readiness_report`, `get_configuration`, `search_event_logs`, `search_knowledge_base`, `run_diagnostic`, `propose_remediation` and `finish_investigation`. Nothing else is callable.
+- **Diagnostics** (`agent/diagnostics.py`) are a reviewed catalogue of `MA-Diag-*` SSM documents. They follow the same pattern as runbooks: parameters must match a regex, and a unit test asserts that every script classifies as read-only. The SSM runner re-checks this before sending.
+- **Proposals are not actions.** `propose_remediation` only records a policy-checked suggestion. An engineer requests it through the normal two-person approval workflow.
+- **Budgets.** Turns, diagnostics and wall-clock time are capped. When the budget runs out the agent is told to conclude. If it still doesn't, the investigation closes as `budget_exhausted` with its trace intact.
+- **Evidence.** Every tool result is tagged with a step ID. `finish_investigation` citations are checked against the steps, findings and incidents the agent actually observed. Unverifiable claims are stripped, and their confidence is capped at 30%.
+- **Protocol.** The conversation is append-only, and assistant turns, including thinking blocks, are passed back unchanged. `tool_choice` stays `auto`, as current models require; a nudge is sent if the model stops without concluding. Refusals fall back to `MA_BEDROCK_FALLBACK_MODEL_ID` through the SDK middleware.
+- **Execution.** A background thread runs it locally, and an async Lambda invocation runs it in AWS (API Gateway's 29-second limit rules out synchronous runs). The record is saved after every turn, and the UI polls it to render the live trace.
+- **Offline driver.** `ScriptedAgentDriver` is **not an LLM**. It is a deterministic plan used for demos and tests, and it exercises the same tools, budgets and validation.
+
 ## Remediation safety model
 
 | Control | Where |

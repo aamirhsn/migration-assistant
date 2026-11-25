@@ -69,3 +69,4 @@ class Kinds:
     TROUBLESHOOTING = "troubleshooting"
     REMEDIATION = "remediation"
     INCIDENT = "incident"
+    INVESTIGATION = "investigation"

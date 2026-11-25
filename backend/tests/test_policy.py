@@ -37,8 +37,19 @@ def test_read_only_commands(command):
     assert assess_command(command).classification == "read_only"
 
 
-def test_state_changing_command():
-    assert assess_command("Restart-Service W3SVC").classification == "state_changing"
+@pytest.mark.parametrize(
+    "command",
+    [
+        "Restart-Service W3SVC",
+        "Get-Service | ForEach-Object { Stop-Service $_ -Force }",
+        "Get-ScheduledTask | Select-Object @{n='x';e={ Disable-ScheduledTask $_ }}",
+        "$f = Get-Item C:\\temp\\a.txt; $f.Delete()",
+        "$svc = Get-CimInstance Win32_Service; $svc | Invoke-CimMethod -MethodName StopService",
+        "$x = Stop-Process -Name payroll",
+    ],
+)
+def test_state_changing_commands(command):
+    assert assess_command(command).classification == "state_changing"
 
 
 def test_runbook_parameter_injection_rejected():

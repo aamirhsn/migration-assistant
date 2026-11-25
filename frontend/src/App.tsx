@@ -76,6 +76,7 @@ export default function App() {
           <div className="sidebar-foot">
             <span>Mode: {overview.mode}</span>
             <span>AI: {overview.ai_provider}</span>
+            <span>Agent: {overview.agent_provider}</span>
             <span>Knowledge: {overview.knowledge_backend}</span>
             <span>Executor: {overview.executor}</span>
           </div>
