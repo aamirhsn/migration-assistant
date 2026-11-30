@@ -1,0 +1,51 @@
+{
+  "Comment": "Executes an APPROVED remediation request and waits for the SSM command and post-validation. Input: {\"request_id\": \"rem-...\", \"actor\": \"user@example.com\"}. The Lambda re-checks approval and policy; this machine cannot bypass the approval gate.",
+  "StartAt": "Execute",
+  "States": {
+    "Execute": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Parameters": {
+        "FunctionName": "${WorkflowFunctionArn}",
+        "Payload": { "task": "execute_remediation", "request_id.$": "$.request_id", "actor.$": "$.actor" }
+      },
+      "ResultSelector": { "status.$": "$.Payload.status", "request_id.$": "$.Payload.request_id" },
+      "ResultPath": "$.run",
+      "Catch": [{ "ErrorEquals": ["States.ALL"], "ResultPath": "$.error", "Next": "Alert" }],
+      "Next": "Done?"
+    },
+    "Done?": {
+      "Type": "Choice",
+      "Choices": [
+        { "Variable": "$.run.status", "StringEquals": "succeeded", "Next": "Succeeded" },
+        { "Variable": "$.run.status", "StringEquals": "failed", "Next": "Alert" }
+      ],
+      "Default": "Wait"
+    },
+    "Wait": { "Type": "Wait", "Seconds": 15, "Next": "Poll" },
+    "Poll": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Parameters": {
+        "FunctionName": "${WorkflowFunctionArn}",
+        "Payload": { "task": "poll_remediation", "request_id.$": "$.request_id" }
+      },
+      "ResultSelector": { "status.$": "$.Payload.status", "request_id.$": "$.Payload.request_id" },
+      "ResultPath": "$.run",
+      "Retry": [{ "ErrorEquals": ["States.ALL"], "IntervalSeconds": 5, "MaxAttempts": 3 }],
+      "Next": "Done?"
+    },
+    "Alert": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::sns:publish",
+      "Parameters": {
+        "TopicArn": "${AlertsTopicArn}",
+        "Subject": "Remediation failed",
+        "Message.$": "States.Format('Remediation {} failed. Review the output and audit trail in the dashboard.', $.request_id)"
+      },
+      "Next": "Failed"
+    },
+    "Failed": { "Type": "Fail", "Error": "RemediationFailed" },
+    "Succeeded": { "Type": "Succeed" }
+  }
+}

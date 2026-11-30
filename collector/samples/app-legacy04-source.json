@@ -1,0 +1,383 @@
+{
+  "schema_version": "1.0",
+  "collector_version": "1.4.0",
+  "collected_at": "2026-11-21T20:48:17+00:00",
+  "role": "source",
+  "server": {
+    "hostname": "APP-LEGACY04",
+    "fqdn": "app-legacy04.corp.example.com",
+    "domain": "corp.example.com",
+    "environment": "production",
+    "location": "LON-DC1",
+    "ip_addresses": [
+      "10.10.4.44"
+    ]
+  },
+  "os": {
+    "caption": "Microsoft Windows Server 2008 R2 Enterprise",
+    "version": "6.1.7601",
+    "build": "7601",
+    "architecture": "64-bit",
+    "install_date": "2023-01-21T20:48:17+00:00",
+    "last_boot": "2026-10-15T20:48:17+00:00",
+    "timezone": "GMT Standard Time",
+    "locale": "en-GB",
+    "activation_status": "Licensed",
+    "pending_reboot": true
+  },
+  "hardware": {
+    "manufacturer": "VMware, Inc.",
+    "model": "VMware7,1",
+    "cpu_cores": 2,
+    "memory_gb": 8,
+    "firmware": "UEFI",
+    "disks": [
+      {
+        "drive": "C:",
+        "size_gb": 60,
+        "free_gb": 2.9,
+        "filesystem": "NTFS",
+        "is_system": true
+      }
+    ]
+  },
+  "network": {
+    "adapters": [
+      {
+        "name": "Ethernet0",
+        "ip_addresses": [
+          "10.10.4.44"
+        ],
+        "gateway": "10.10.4.1",
+        "dns_servers": [
+          "10.10.0.10",
+          "10.10.0.11"
+        ],
+        "dhcp_enabled": false,
+        "mac_address": "00:50:56:8A:12:34"
+      }
+    ],
+    "listening_ports": [
+      {
+        "port": 3389,
+        "protocol": "TCP",
+        "process": "svchost"
+      },
+      {
+        "port": 5985,
+        "protocol": "TCP",
+        "process": "System"
+      }
+    ],
+    "established_connections": [
+      {
+        "remote_address": "10.10.0.10",
+        "remote_port": 389,
+        "process": "lsass",
+        "remote_hostname": "dc01.corp.example.com"
+      },
+      {
+        "remote_address": "10.10.0.10",
+        "remote_port": 88,
+        "process": "lsass",
+        "remote_hostname": "dc01.corp.example.com"
+      },
+      {
+        "remote_address": "10.10.6.40",
+        "remote_port": 1433,
+        "process": "LegacyInvoiceSvc",
+        "remote_hostname": null
+      },
+      {
+        "remote_address": "10.10.8.12",
+        "remote_port": 1414,
+        "process": "LegacyInvoiceSvc",
+        "remote_hostname": null
+      }
+    ],
+    "connectivity_tests": [
+      {
+        "target": "dc01.corp.example.com",
+        "port": 389,
+        "success": true,
+        "latency_ms": 0.9,
+        "purpose": "Domain controller LDAP"
+      },
+      {
+        "target": "dc01.corp.example.com",
+        "port": 88,
+        "success": true,
+        "latency_ms": 0.8,
+        "purpose": "Kerberos"
+      },
+      {
+        "target": "mq-legacy.corp.example.com",
+        "port": 1414,
+        "success": false,
+        "latency_ms": null,
+        "purpose": "IBM MQ"
+      }
+    ],
+    "hosts_file_entries": [
+      "10.10.6.40   sqlinvoice",
+      "10.10.8.12   mqhost"
+    ],
+    "firewall_profiles": {
+      "Domain": true,
+      "Private": true,
+      "Public": true
+    }
+  },
+  "dns": {
+    "primary_suffix": "corp.example.com",
+    "search_suffixes": [
+      "corp.example.com",
+      "example.com"
+    ],
+    "servers": [
+      "10.10.0.10",
+      "10.10.0.11"
+    ],
+    "resolution_tests": [
+      {
+        "name": "dc01.corp.example.com",
+        "resolved": true,
+        "addresses": [
+          "10.10.0.10"
+        ]
+      },
+      {
+        "name": "sql-prd01.corp.example.com",
+        "resolved": true,
+        "addresses": [
+          "10.10.1.11"
+        ]
+      },
+      {
+        "name": "mq-legacy.corp.example.com",
+        "resolved": false,
+        "addresses": []
+      }
+    ]
+  },
+  "identity": {
+    "domain_joined": true,
+    "domain": "corp.example.com",
+    "ad_site": "London",
+    "domain_controller": "dc01.corp.example.com",
+    "secure_channel_ok": true,
+    "kerberos_tgt_ok": true,
+    "time_source": "dc01.corp.example.com",
+    "time_skew_seconds": 212.0,
+    "spns": [
+      "HOST/APP-LEGACY04",
+      "HOST/app-legacy04.corp.example.com"
+    ]
+  },
+  "applications": [
+    {
+      "name": "Microsoft Visual C++ 2015-2022 Redistributable (x64)",
+      "version": "14.38.33130",
+      "publisher": "Microsoft Corporation"
+    },
+    {
+      "name": "CrowdStrike Windows Sensor",
+      "version": "7.10.17706",
+      "publisher": "CrowdStrike, Inc."
+    },
+    {
+      "name": "VMware Tools",
+      "version": "12.3.0",
+      "publisher": "VMware, Inc."
+    },
+    {
+      "name": "Invoice Processor",
+      "version": "3.1",
+      "publisher": "In-house"
+    },
+    {
+      "name": "Crystal Reports Runtime",
+      "version": "13.0.4",
+      "publisher": "SAP"
+    }
+  ],
+  "services": [
+    {
+      "name": "W32Time",
+      "display_name": "Windows Time",
+      "status": "Running",
+      "start_mode": "Auto",
+      "account": "NT AUTHORITY\\LocalService"
+    },
+    {
+      "name": "Netlogon",
+      "display_name": "Netlogon",
+      "status": "Running",
+      "start_mode": "Auto",
+      "account": "LocalSystem"
+    },
+    {
+      "name": "Dnscache",
+      "display_name": "DNS Client",
+      "status": "Running",
+      "start_mode": "Auto",
+      "account": "NT AUTHORITY\\NetworkService"
+    },
+    {
+      "name": "LanmanServer",
+      "display_name": "Server",
+      "status": "Running",
+      "start_mode": "Auto",
+      "account": "LocalSystem"
+    },
+    {
+      "name": "LanmanWorkstation",
+      "display_name": "Workstation",
+      "status": "Running",
+      "start_mode": "Auto",
+      "account": "NT AUTHORITY\\NetworkService"
+    },
+    {
+      "name": "WinRM",
+      "display_name": "Windows Remote Management",
+      "status": "Running",
+      "start_mode": "Auto",
+      "account": "NT AUTHORITY\\NetworkService"
+    },
+    {
+      "name": "EventLog",
+      "display_name": "Windows Event Log",
+      "status": "Running",
+      "start_mode": "Auto",
+      "account": "NT AUTHORITY\\LocalService"
+    },
+    {
+      "name": "Schedule",
+      "display_name": "Task Scheduler",
+      "status": "Running",
+      "start_mode": "Auto",
+      "account": "LocalSystem"
+    },
+    {
+      "name": "gupdate",
+      "display_name": "Google Update",
+      "status": "Stopped",
+      "start_mode": "Auto",
+      "account": "LocalSystem"
+    },
+    {
+      "name": "VMTools",
+      "display_name": "VMware Tools",
+      "status": "Running",
+      "start_mode": "Auto",
+      "account": "LocalSystem"
+    },
+    {
+      "name": "LegacyInvoiceSvc",
+      "display_name": "Invoice Processor",
+      "status": "Running",
+      "start_mode": "Auto",
+      "account": "CORP\\svc_invoice"
+    },
+    {
+      "name": "MSMQ",
+      "display_name": "Message Queuing",
+      "status": "Running",
+      "start_mode": "Auto",
+      "account": "NT AUTHORITY\\NetworkService"
+    },
+    {
+      "name": "LegacyFaxSvc",
+      "display_name": "Fax Gateway",
+      "status": "Stopped",
+      "start_mode": "Auto",
+      "account": "LocalSystem"
+    }
+  ],
+  "scheduled_tasks": [
+    {
+      "name": "GoogleUpdateTaskMachineCore",
+      "path": "\\",
+      "state": "Ready",
+      "run_as": "SYSTEM",
+      "last_result": 0,
+      "enabled": true
+    },
+    {
+      "name": "Invoice-Archive",
+      "path": "\\",
+      "state": "Ready",
+      "run_as": "CORP\\svc_invoice",
+      "last_result": 2147942402,
+      "enabled": true
+    }
+  ],
+  "service_accounts": [
+    {
+      "account": "CORP\\svc_invoice",
+      "type": "domain",
+      "used_by": [
+        "LegacyInvoiceSvc",
+        "Invoice-Archive"
+      ]
+    }
+  ],
+  "roles_features": [
+    "FileAndStorage-Services",
+    "Storage-Services"
+  ],
+  "certificates": [
+    {
+      "subject": "CN=app-legacy04.corp.example.com",
+      "thumbprint": "APPLEGACY04A1B2C3D4E5F60718293A4B5C6D7E8",
+      "not_after": "2027-09-17T20:48:17+00:00",
+      "store": "LocalMachine\\My",
+      "has_private_key": true
+    },
+    {
+      "subject": "CN=invoice-api.corp.example.com",
+      "thumbprint": "9F8E7D6C5B4A39281706F5E4D3C2B1A098765432",
+      "not_after": "2026-10-21T20:48:17+00:00",
+      "store": "LocalMachine\\My",
+      "has_private_key": true
+    }
+  ],
+  "shares": [
+    {
+      "name": "ADMIN$",
+      "path": "C:\\Windows"
+    },
+    {
+      "name": "C$",
+      "path": "C:\\"
+    }
+  ],
+  "performance": {
+    "sample_window_minutes": 10080,
+    "cpu_avg_pct": 64.0,
+    "cpu_p95_pct": 93.0,
+    "memory_avg_pct": 88.0,
+    "disk_latency_ms": 9.5,
+    "network_mbps": 12.0
+  },
+  "event_logs": [
+    {
+      "log": "System",
+      "event_id": 10016,
+      "level": "Warning",
+      "source": "DistributedCOM",
+      "time_created": "2026-11-29T14:48:17+00:00",
+      "message": "The application-specific permission settings do not grant Local Activation permission...",
+      "count": 42
+    },
+    {
+      "log": "Application",
+      "event_id": 1000,
+      "level": "Error",
+      "source": "Application Error",
+      "time_created": "2026-11-30T00:48:17+00:00",
+      "message": "Faulting application name: InvoiceProc.exe, version: 3.1.0.0, exception code 0xc0000005",
+      "count": 17
+    }
+  ]
+}

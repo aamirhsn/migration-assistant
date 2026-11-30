@@ -1,0 +1,583 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: >
+  Migration Assurance – AI-powered validation for Windows Server migrations to AWS.
+  API (Lambda + API Gateway + Cognito), ingestion, Step Functions workflows, DynamoDB,
+  S3 snapshots, Bedrock reasoning and Knowledge Bases, SSM remediation, CloudWatch alarms.
+
+Parameters:
+  Stage:
+    Type: String
+    Default: dev
+    AllowedPattern: "[a-z0-9-]+"
+  BedrockModelId:
+    Type: String
+    Default: anthropic.claude-opus-5-5
+    Description: Bedrock model id (or inference profile id) used for troubleshooting.
+  BedrockFallbackModelId:
+    Type: String
+    Default: anthropic.claude-opus-4-8
+    Description: Model retried when the primary declines a request. Empty to disable.
+  KnowledgeBaseId:
+    Type: String
+    Default: ""
+    Description: Existing Bedrock Knowledge Base id (its S3 data source should point at the KnowledgeBucket). Empty uses the built-in retriever over DynamoDB.
+  KnowledgeDataSourceId:
+    Type: String
+    Default: ""
+  AlarmEmail:
+    Type: String
+    Default: ""
+  CreateTrail:
+    Type: String
+    AllowedValues: ["true", "false"]
+    Default: "false"
+    Description: Create a CloudTrail trail with S3/DynamoDB data events (leave false if an organization trail exists).
+
+Conditions:
+  HasKnowledgeBase: !Not [!Equals [!Ref KnowledgeBaseId, ""]]
+  HasAlarmEmail: !Not [!Equals [!Ref AlarmEmail, ""]]
+  ShouldCreateTrail: !Equals [!Ref CreateTrail, "true"]
+
+Globals:
+  Function:
+    Runtime: python3.12
+    Architectures: [arm64]
+    MemorySize: 1024
+    Timeout: 60
+    CodeUri: ../backend/
+    Tracing: Active
+    Environment:
+      Variables:
+        MA_MODE: aws
+        MA_LOG_LEVEL: INFO
+        MA_SERVERS_TABLE: !Ref ServersTable
+        MA_RECORDS_TABLE: !Ref RecordsTable
+        MA_SNAPSHOT_BUCKET: !Sub "migration-assurance-${Stage}-${AWS::AccountId}-${AWS::Region}"
+        MA_BEDROCK_MODEL_ID: !Ref BedrockModelId
+        MA_BEDROCK_FALLBACK_MODEL_ID: !Ref BedrockFallbackModelId
+        MA_KNOWLEDGE_BASE_ID: !Ref KnowledgeBaseId
+        MA_KNOWLEDGE_DATA_SOURCE_ID: !Ref KnowledgeDataSourceId
+        MA_KNOWLEDGE_BUCKET: !Ref KnowledgeBucket
+        MA_SSM_OUTPUT_BUCKET: !Sub "migration-assurance-${Stage}-${AWS::AccountId}-${AWS::Region}"
+        MA_REQUIRE_APPROVAL: "true"
+        MA_ALLOW_SELF_APPROVAL: "false"
+        MA_SEED_DEMO_DATA: "false"
+
+Resources:
+  # ---------------------------------------------------------------- encryption & storage
+  DataKey:
+    Type: AWS::KMS::Key
+    Properties:
+      Description: Migration Assurance data key (S3 snapshots, DynamoDB, logs)
+      EnableKeyRotation: true
+      KeyPolicy:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: AccountAdmin
+            Effect: Allow
+            Principal: { AWS: !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:root" }
+            Action: kms:*
+            Resource: "*"
+          - Sid: CloudWatchLogs
+            Effect: Allow
+            Principal: { Service: !Sub "logs.${AWS::Region}.amazonaws.com" }
+            Action: [kms:Encrypt*, kms:Decrypt*, kms:ReEncrypt*, kms:GenerateDataKey*, kms:Describe*]
+            Resource: "*"
+
+  SnapshotBucket:
+    Type: AWS::S3::Bucket
+    DependsOn: IngestPermission
+    Properties:
+      BucketName: !Sub "migration-assurance-${Stage}-${AWS::AccountId}-${AWS::Region}"
+      VersioningConfiguration: { Status: Enabled }
+      PublicAccessBlockConfiguration: { BlockPublicAcls: true, BlockPublicPolicy: true, IgnorePublicAcls: true, RestrictPublicBuckets: true }
+      OwnershipControls: { Rules: [{ ObjectOwnership: BucketOwnerEnforced }] }
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault: { SSEAlgorithm: aws:kms, KMSMasterKeyID: !GetAtt DataKey.Arn }
+            BucketKeyEnabled: true
+      LifecycleConfiguration:
+        Rules:
+          - Id: expire-incoming
+            Prefix: incoming/
+            Status: Enabled
+            ExpirationInDays: 30
+          - Id: remediation-output
+            Prefix: remediation/
+            Status: Enabled
+            ExpirationInDays: 400
+      NotificationConfiguration:
+        LambdaConfigurations:
+          - Event: s3:ObjectCreated:*
+            Filter: { S3Key: { Rules: [{ Name: prefix, Value: incoming/ }, { Name: suffix, Value: .json }] } }
+            Function: !GetAtt IngestFunction.Arn
+
+  SnapshotBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref SnapshotBucket
+      PolicyDocument:
+        Statement:
+          - Sid: DenyInsecureTransport
+            Effect: Deny
+            Principal: "*"
+            Action: s3:*
+            Resource: [!GetAtt SnapshotBucket.Arn, !Sub "arn:${AWS::Partition}:s3:::migration-assurance-${Stage}-${AWS::AccountId}-${AWS::Region}/*"]
+            Condition: { Bool: { aws:SecureTransport: "false" } }
+
+  KnowledgeBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      VersioningConfiguration: { Status: Enabled }
+      PublicAccessBlockConfiguration: { BlockPublicAcls: true, BlockPublicPolicy: true, IgnorePublicAcls: true, RestrictPublicBuckets: true }
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault: { SSEAlgorithm: aws:kms, KMSMasterKeyID: !GetAtt DataKey.Arn }
+            BucketKeyEnabled: true
+
+  SnapshotBucketParameter:
+    Type: AWS::SSM::Parameter
+    Properties:
+      Name: /migration-assurance/snapshot-bucket
+      Type: String
+      Value: !Ref SnapshotBucket
+
+  ServersTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions: [{ AttributeName: server_id, AttributeType: S }]
+      KeySchema: [{ AttributeName: server_id, KeyType: HASH }]
+      PointInTimeRecoverySpecification: { PointInTimeRecoveryEnabled: true }
+      SSESpecification: { SSEEnabled: true, SSEType: KMS, KMSMasterKeyId: !Ref DataKey }
+
+  RecordsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - { AttributeName: kind, AttributeType: S }
+        - { AttributeName: record_id, AttributeType: S }
+        - { AttributeName: server_id, AttributeType: S }
+        - { AttributeName: sort_key, AttributeType: S }
+      KeySchema:
+        - { AttributeName: kind, KeyType: HASH }
+        - { AttributeName: record_id, KeyType: RANGE }
+      GlobalSecondaryIndexes:
+        - IndexName: by_server
+          KeySchema:
+            - { AttributeName: server_id, KeyType: HASH }
+            - { AttributeName: sort_key, KeyType: RANGE }
+          Projection: { ProjectionType: ALL }
+      PointInTimeRecoverySpecification: { PointInTimeRecoveryEnabled: true }
+      SSESpecification: { SSEEnabled: true, SSEType: KMS, KMSMasterKeyId: !Ref DataKey }
+
+  # ---------------------------------------------------------------- identity
+  UserPool:
+    Type: AWS::Cognito::UserPool
+    Properties:
+      UserPoolName: !Sub "migration-assurance-${Stage}"
+      AdminCreateUserConfig: { AllowAdminCreateUserOnly: true }
+      UsernameAttributes: [email]
+      MfaConfiguration: "ON"
+      EnabledMfas: [SOFTWARE_TOKEN_MFA]
+      Policies:
+        PasswordPolicy: { MinimumLength: 14, RequireLowercase: true, RequireUppercase: true, RequireNumbers: true, RequireSymbols: true }
+
+  UserPoolClient:
+    Type: AWS::Cognito::UserPoolClient
+    Properties:
+      UserPoolId: !Ref UserPool
+      GenerateSecret: false
+      ExplicitAuthFlows: [ALLOW_USER_SRP_AUTH, ALLOW_REFRESH_TOKEN_AUTH]
+      PreventUserExistenceErrors: ENABLED
+
+  ApproversGroup:
+    Type: AWS::Cognito::UserPoolGroup
+    Properties: { UserPoolId: !Ref UserPool, GroupName: assurance-approvers, Description: Can approve or reject remediation }
+
+  OperatorsGroup:
+    Type: AWS::Cognito::UserPoolGroup
+    Properties: { UserPoolId: !Ref UserPool, GroupName: assurance-operators, Description: Can execute approved remediation }
+
+  # ---------------------------------------------------------------- functions
+  Api:
+    Type: AWS::Serverless::Api
+    Properties:
+      StageName: !Ref Stage
+      TracingEnabled: true
+      Auth:
+        DefaultAuthorizer: Cognito
+        Authorizers:
+          Cognito: { UserPoolArn: !GetAtt UserPool.Arn }
+      MethodSettings:
+        - { ResourcePath: "/*", HttpMethod: "*", ThrottlingRateLimit: 20, ThrottlingBurstLimit: 40, LoggingLevel: ERROR }
+
+  ApiFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: assurance.aws.handlers.api
+      Timeout: 29
+      Role: !GetAtt ApiRole.Arn
+      Events:
+        Proxy: { Type: Api, Properties: { RestApiId: !Ref Api, Path: "/api/{proxy+}", Method: ANY } }
+
+  IngestFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: assurance.aws.handlers.ingest
+      Timeout: 120
+      Role: !GetAtt IngestRole.Arn
+      Environment:
+        Variables:
+          MA_VALIDATION_STATE_MACHINE_ARN: !Sub "arn:${AWS::Partition}:states:${AWS::Region}:${AWS::AccountId}:stateMachine:migration-assurance-validation-${Stage}"
+
+  IngestPermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref IngestFunction
+      Action: lambda:InvokeFunction
+      Principal: s3.amazonaws.com
+      SourceAccount: !Ref AWS::AccountId
+      SourceArn: !Sub "arn:${AWS::Partition}:s3:::migration-assurance-${Stage}-${AWS::AccountId}-${AWS::Region}"
+
+  WorkflowFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: assurance.aws.handlers.workflow
+      Timeout: 300
+      Role: !GetAtt WorkflowRole.Arn
+
+  # ---------------------------------------------------------------- least-privilege roles
+  # Shared read/write on the platform's own data only.
+  DataAccessPolicy:
+    Type: AWS::IAM::ManagedPolicy
+    Properties:
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Action: [dynamodb:GetItem, dynamodb:PutItem, dynamodb:Query, dynamodb:Scan]
+            Resource: [!GetAtt ServersTable.Arn, !GetAtt RecordsTable.Arn, !Sub "${RecordsTable.Arn}/index/by_server"]
+          - Effect: Allow
+            Action: [s3:GetObject, s3:PutObject]
+            Resource: [!Sub "arn:${AWS::Partition}:s3:::migration-assurance-${Stage}-${AWS::AccountId}-${AWS::Region}/baselines/*", !Sub "arn:${AWS::Partition}:s3:::migration-assurance-${Stage}-${AWS::AccountId}-${AWS::Region}/incoming/*"]
+          - Effect: Allow
+            Action: [kms:Decrypt, kms:GenerateDataKey]
+            Resource: !GetAtt DataKey.Arn
+
+  AiAccessPolicy:
+    Type: AWS::IAM::ManagedPolicy
+    Properties:
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: InvokeTroubleshootingModels
+            Effect: Allow
+            Action: [bedrock:InvokeModel, bedrock:InvokeModelWithResponseStream]
+            Resource:
+              - !Sub "arn:${AWS::Partition}:bedrock:*::foundation-model/*"
+              - !Sub "arn:${AWS::Partition}:bedrock:${AWS::Region}:${AWS::AccountId}:inference-profile/*"
+          - Sid: KnowledgeBase
+            Effect: Allow
+            Action: [bedrock:Retrieve, bedrock:StartIngestionJob]
+            Resource: !Sub "arn:${AWS::Partition}:bedrock:${AWS::Region}:${AWS::AccountId}:knowledge-base/*"
+          - Sid: KnowledgeDocuments
+            Effect: Allow
+            Action: s3:PutObject
+            Resource: !Sub "${KnowledgeBucket.Arn}/incidents/*"
+
+  # Remediation: only MA-* documents, only on instances tagged MigrationAssurance=managed.
+  RemediationPolicy:
+    Type: AWS::IAM::ManagedPolicy
+    Properties:
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: SendApprovedDocuments
+            Effect: Allow
+            Action: ssm:SendCommand
+            Resource: !Sub "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:document/MA-*"
+          - Sid: OnlyManagedInstances
+            Effect: Allow
+            Action: ssm:SendCommand
+            Resource: !Sub "arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:instance/*"
+            Condition: { StringEquals: { aws:ResourceTag/MigrationAssurance: managed } }
+          - Effect: Allow
+            Action: [ssm:GetCommandInvocation, ssm:ListCommandInvocations]
+            Resource: "*"
+          - Effect: Allow
+            Action: s3:PutObject
+            Resource: !Sub "arn:${AWS::Partition}:s3:::migration-assurance-${Stage}-${AWS::AccountId}-${AWS::Region}/remediation/*"
+
+  ApiRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Statement: [{ Effect: Allow, Principal: { Service: lambda.amazonaws.com }, Action: sts:AssumeRole }]
+      ManagedPolicyArns:
+        - !Sub "arn:${AWS::Partition}:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
+        - !Sub "arn:${AWS::Partition}:iam::aws:policy/AWSXRayDaemonWriteAccess"
+        - !Ref DataAccessPolicy
+        - !Ref AiAccessPolicy
+        - !Ref RemediationPolicy
+
+  IngestRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Statement: [{ Effect: Allow, Principal: { Service: lambda.amazonaws.com }, Action: sts:AssumeRole }]
+      ManagedPolicyArns:
+        - !Sub "arn:${AWS::Partition}:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
+        - !Sub "arn:${AWS::Partition}:iam::aws:policy/AWSXRayDaemonWriteAccess"
+        - !Ref DataAccessPolicy
+      Policies:
+        - PolicyName: start-validation
+          PolicyDocument:
+            Statement:
+              - Effect: Allow
+                Action: states:StartExecution
+                Resource: !Sub "arn:${AWS::Partition}:states:${AWS::Region}:${AWS::AccountId}:stateMachine:migration-assurance-validation-${Stage}"
+
+  WorkflowRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Statement: [{ Effect: Allow, Principal: { Service: lambda.amazonaws.com }, Action: sts:AssumeRole }]
+      ManagedPolicyArns:
+        - !Sub "arn:${AWS::Partition}:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
+        - !Sub "arn:${AWS::Partition}:iam::aws:policy/AWSXRayDaemonWriteAccess"
+        - !Ref DataAccessPolicy
+        - !Ref AiAccessPolicy
+        - !Ref RemediationPolicy
+
+  # Attach to migrated EC2 instances (together with AmazonSSMManagedInstanceCore).
+  ManagedInstancePolicy:
+    Type: AWS::IAM::ManagedPolicy
+    Properties:
+      Description: Lets a migrated instance upload baselines and read remediation secrets.
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Action: s3:PutObject
+            Resource: !Sub "arn:${AWS::Partition}:s3:::migration-assurance-${Stage}-${AWS::AccountId}-${AWS::Region}/incoming/*"
+          - Effect: Allow
+            Action: s3:GetObject
+            Resource: !Sub "arn:${AWS::Partition}:s3:::migration-assurance-${Stage}-${AWS::AccountId}-${AWS::Region}/collector/*"
+          - Effect: Allow
+            Action: [kms:GenerateDataKey, kms:Decrypt]
+            Resource: !GetAtt DataKey.Arn
+          - Effect: Allow
+            Action: ssm:GetParameter
+            Resource: !Sub "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/migration-assurance/*"
+          - Sid: RemediationSecrets
+            Effect: Allow
+            Action: secretsmanager:GetSecretValue
+            Resource: !Sub "arn:${AWS::Partition}:secretsmanager:${AWS::Region}:${AWS::AccountId}:secret:migration/*"
+            Condition: { StringEquals: { secretsmanager:ResourceTag/MigrationAssurance: remediation } }
+
+  # ---------------------------------------------------------------- workflows
+  StatesRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Statement: [{ Effect: Allow, Principal: { Service: states.amazonaws.com }, Action: sts:AssumeRole }]
+      Policies:
+        - PolicyName: invoke
+          PolicyDocument:
+            Statement:
+              - { Effect: Allow, Action: lambda:InvokeFunction, Resource: !GetAtt WorkflowFunction.Arn }
+              - { Effect: Allow, Action: sns:Publish, Resource: !Ref AlertsTopic }
+              - Effect: Allow
+                Action: [logs:CreateLogDelivery, logs:GetLogDelivery, logs:UpdateLogDelivery, logs:DeleteLogDelivery, logs:ListLogDeliveries, logs:PutResourcePolicy, logs:DescribeResourcePolicies, logs:DescribeLogGroups]
+                Resource: "*"
+              - { Effect: Allow, Action: [xray:PutTraceSegments, xray:PutTelemetryRecords], Resource: "*" }
+
+  ValidationStateMachine:
+    Type: AWS::Serverless::StateMachine
+    Properties:
+      Name: !Sub "migration-assurance-validation-${Stage}"
+      DefinitionUri: statemachine/validation.asl.json
+      DefinitionSubstitutions:
+        WorkflowFunctionArn: !GetAtt WorkflowFunction.Arn
+        AlertsTopicArn: !Ref AlertsTopic
+      Role: !GetAtt StatesRole.Arn
+      Tracing: { Enabled: true }
+      Logging:
+        Level: ERROR
+        IncludeExecutionData: false
+        Destinations: [{ CloudWatchLogsLogGroup: { LogGroupArn: !GetAtt WorkflowLogGroup.Arn } }]
+
+  RemediationStateMachine:
+    Type: AWS::Serverless::StateMachine
+    Properties:
+      Name: !Sub "migration-assurance-remediation-${Stage}"
+      DefinitionUri: statemachine/remediation.asl.json
+      DefinitionSubstitutions:
+        WorkflowFunctionArn: !GetAtt WorkflowFunction.Arn
+        AlertsTopicArn: !Ref AlertsTopic
+      Role: !GetAtt StatesRole.Arn
+      Tracing: { Enabled: true }
+      Logging:
+        Level: ERROR
+        IncludeExecutionData: false
+        Destinations: [{ CloudWatchLogsLogGroup: { LogGroupArn: !GetAtt WorkflowLogGroup.Arn } }]
+
+  # ---------------------------------------------------------------- monitoring & audit
+  WorkflowLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub "/aws/vendedlogs/states/migration-assurance-${Stage}"
+      RetentionInDays: 90
+      KmsKeyId: !GetAtt DataKey.Arn
+
+  RemediationLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /migration-assurance/remediation
+      RetentionInDays: 400
+      KmsKeyId: !GetAtt DataKey.Arn
+
+  ApiLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub "/aws/lambda/${ApiFunction}"
+      RetentionInDays: 90
+      KmsKeyId: !GetAtt DataKey.Arn
+
+  AlertsTopic:
+    Type: AWS::SNS::Topic
+    Properties:
+      KmsMasterKeyId: alias/aws/sns
+
+  AlertsSubscription:
+    Type: AWS::SNS::Subscription
+    Condition: HasAlarmEmail
+    Properties: { TopicArn: !Ref AlertsTopic, Protocol: email, Endpoint: !Ref AlarmEmail }
+
+  RemediationFailedMetric:
+    Type: AWS::Logs::MetricFilter
+    Properties:
+      LogGroupName: !Ref ApiLogGroup
+      FilterPattern: '{ $.event = "remediation_execution_failed" || $.event = "remediation_execution_error" }'
+      MetricTransformations: [{ MetricNamespace: MigrationAssurance, MetricName: RemediationFailures, MetricValue: "1", DefaultValue: 0 }]
+
+  BedrockFallbackMetric:
+    Type: AWS::Logs::MetricFilter
+    Properties:
+      LogGroupName: !Ref ApiLogGroup
+      FilterPattern: '{ $.event = "reasoner_fallback" }'
+      MetricTransformations: [{ MetricNamespace: MigrationAssurance, MetricName: ReasonerFallbacks, MetricValue: "1", DefaultValue: 0 }]
+
+  RemediationFailedAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: A remediation runbook failed
+      Namespace: MigrationAssurance
+      MetricName: RemediationFailures
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlertsTopic]
+
+  ApiErrorsAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: API Lambda errors
+      Namespace: AWS/Lambda
+      MetricName: Errors
+      Dimensions: [{ Name: FunctionName, Value: !Ref ApiFunction }]
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 5
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlertsTopic]
+
+  ValidationFailedAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: Validation workflow failed to run
+      Namespace: AWS/States
+      MetricName: ExecutionsFailed
+      Dimensions: [{ Name: StateMachineArn, Value: !Ref ValidationStateMachine }]
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlertsTopic]
+
+  TrailBucket:
+    Type: AWS::S3::Bucket
+    Condition: ShouldCreateTrail
+    Properties:
+      PublicAccessBlockConfiguration: { BlockPublicAcls: true, BlockPublicPolicy: true, IgnorePublicAcls: true, RestrictPublicBuckets: true }
+      BucketEncryption:
+        ServerSideEncryptionConfiguration: [{ ServerSideEncryptionByDefault: { SSEAlgorithm: AES256 } }]
+
+  TrailBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Condition: ShouldCreateTrail
+    Properties:
+      Bucket: !Ref TrailBucket
+      PolicyDocument:
+        Statement:
+          - { Effect: Allow, Principal: { Service: cloudtrail.amazonaws.com }, Action: s3:GetBucketAcl, Resource: !GetAtt TrailBucket.Arn }
+          - Effect: Allow
+            Principal: { Service: cloudtrail.amazonaws.com }
+            Action: s3:PutObject
+            Resource: !Sub "${TrailBucket.Arn}/AWSLogs/${AWS::AccountId}/*"
+            Condition: { StringEquals: { s3:x-amz-acl: bucket-owner-full-control } }
+
+  Trail:
+    Type: AWS::CloudTrail::Trail
+    Condition: ShouldCreateTrail
+    DependsOn: TrailBucketPolicy
+    Properties:
+      IsLogging: true
+      S3BucketName: !Ref TrailBucket
+      EnableLogFileValidation: true
+      IncludeGlobalServiceEvents: true
+      AdvancedEventSelectors:
+        - Name: Management events
+          FieldSelectors: [{ Field: eventCategory, Equals: [Management] }]
+        - Name: Snapshot data events
+          FieldSelectors:
+            - { Field: eventCategory, Equals: [Data] }
+            - { Field: resources.type, Equals: ["AWS::S3::Object"] }
+            - { Field: resources.ARN, StartsWith: [!Sub "arn:${AWS::Partition}:s3:::migration-assurance-${Stage}-${AWS::AccountId}-${AWS::Region}/"] }
+        - Name: Assurance table data events
+          FieldSelectors:
+            - { Field: eventCategory, Equals: [Data] }
+            - { Field: resources.type, Equals: ["AWS::DynamoDB::Table"] }
+            - { Field: resources.ARN, Equals: [!GetAtt RecordsTable.Arn] }
+
+Outputs:
+  ApiUrl:
+    Value: !Sub "https://${Api}.execute-api.${AWS::Region}.amazonaws.com/${Stage}/api"
+  UserPoolId:
+    Value: !Ref UserPool
+  UserPoolClientId:
+    Value: !Ref UserPoolClient
+  SnapshotBucket:
+    Value: !Ref SnapshotBucket
+  KnowledgeBucket:
+    Description: Point the Bedrock Knowledge Base S3 data source at s3://<bucket>/incidents/
+    Value: !Ref KnowledgeBucket
+  ManagedInstancePolicyArn:
+    Description: Attach to migrated instance profiles; tag instances MigrationAssurance=managed
+    Value: !Ref ManagedInstancePolicy
+  ValidationStateMachineArn:
+    Value: !Ref ValidationStateMachine
+  RemediationStateMachineArn:
+    Value: !Ref RemediationStateMachine
+  UsesBedrockKnowledgeBase:
+    Value: !If [HasKnowledgeBase, "yes", "no - built-in retriever"]
